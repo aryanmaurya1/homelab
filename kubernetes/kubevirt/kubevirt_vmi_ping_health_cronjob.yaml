@@ -56,72 +56,65 @@ spec:
             runAsUser: 0
           containers:
             - name: ping-check
-              image: alpine:3.20
+              image: python:3-alpine
               securityContext:
                 capabilities:
                   add:
                     - NET_RAW
               command:
-                - /bin/sh
+                - python3
                 - -c
                 - |
-                  set -eu
-                  printf '%s\n' \
-                    "https://dl-cdn.alpinelinux.org/alpine/v3.20/main" \
-                    "https://dl-cdn.alpinelinux.org/alpine/v3.20/community" \
-                    > /etc/apk/repositories
-                  apk update -qq
-                  apk add --no-cache -qq kubectl jq iputils
+                  import json, subprocess, sys
 
-                  ping_one() {
-                    ip="$1"
-                    case "$ip" in
-                      *:*) ping6 -c 10 -w 30 -q "$ip" ;;
-                      *)   ping -c 10 -w 30 -q "$ip" ;;
-                    esac
-                  }
+                  subprocess.run(["apk", "add", "--no-cache", "-qq", "kubectl"], check=True)
 
-                  kubectl get virtualmachineinstances.kubevirt.io -A -o json | jq -c '.items[]' | while read -r item; do
-                    ns=$(echo "$item" | jq -r '.metadata.namespace')
-                    name=$(echo "$item" | jq -r '.metadata.name')
-                    phase=$(echo "$item" | jq -r '.status.phase // ""')
-                    if [ "$phase" != "Running" ]; then
-                      echo "skip $ns/$name (phase=$phase)"
-                      continue
-                    fi
+                  data = json.loads(subprocess.run(
+                      ["kubectl", "get", "vmi", "-A", "-o", "json"],
+                      capture_output=True, text=True, check=True
+                  ).stdout)
 
-                    ips=$(echo "$item" | jq -r '
-                      [
-                        (.status.interfaces // [])[]
-                        | .ipAddress,
-                          .ip,
-                          (.ipAddresses // [])[],
-                          (.ips // [])[]
-                      ]
-                      | map(select(. != null and . != ""))
-                      | unique
-                      | .[]
-                    ')
+                  for item in data.get("items", []):
+                      ns = item["metadata"]["namespace"]
+                      name = item["metadata"]["name"]
+                      phase = item.get("status", {}).get("phase", "")
 
-                    if [ -z "$ips" ]; then
-                      echo "skip $ns/$name (no status IP yet)"
-                      continue
-                    fi
+                      if phase != "Running":
+                          print(f"skip {ns}/{name} (phase={phase})")
+                          continue
 
-                    ok=false
-                    for ip in $ips; do
-                      if ping_one "$ip"; then
-                        ok=true
-                        echo "ok $ns/$name via $ip"
-                        break
-                      fi
-                    done
+                      ips = set()
+                      for iface in item.get("status", {}).get("interfaces", []):
+                          v = iface.get("ipAddress")
+                          if v:
+                              ips.add(v)
+                          for v in iface.get("ipAddresses", []):
+                              if v:
+                                  ips.add(v)
 
-                    if [ "$ok" = false ]; then
-                      echo "unresponsive $ns/$name — deleting VMI"
-                      kubectl delete virtualmachineinstances.kubevirt.io "$name" -n "$ns" --wait=false
-                    fi
-                  done
+                      ips = [ip for ip in ips if ":" not in ip]
+
+                      if not ips:
+                          print(f"skip {ns}/{name} (no status IP yet)")
+                          continue
+
+                      ok = False
+                      for ip in ips:
+                          ret = subprocess.run(
+                              ["ping", "-c", "10", "-w", "30", "-q", ip],
+                              capture_output=True, text=True
+                          )
+                          if ret.returncode == 0:
+                              ok = True
+                              print(f"ok {ns}/{name} via {ip}")
+                              break
+
+                      if not ok:
+                          print(f"unresponsive {ns}/{name} — deleting VMI")
+                          subprocess.run(
+                              ["kubectl", "delete", "vmi", name, "-n", ns, "--wait=false"],
+                              check=True
+                          )
               resources:
                 requests:
                   cpu: 50m

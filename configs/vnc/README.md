@@ -19,15 +19,15 @@ Headless VM GUI accessed via VNC with the i3 tiling window manager.
 
 | File | Target Path | Purpose |
 |------|-------------|---------|
-| [`kitty.conf`](../configs/vnc/kitty.conf) | `~/.config/kitty/kitty.conf` | Terminal: Nord palette, JetBrains Mono 10pt, cursor block |
-| [`i3.config`](../configs/vnc/i3.config) | `~/.config/i3/config` | i3 wm: JetBrains Mono, launches kitty on start |
-| [`i3status.config`](../configs/vnc/i3status.config) | `~/.config/i3status/config` | Status bar: Nerd Font symbols, 12-hour clock |
-| [`shell_config`](../configs/vnc/shell_config) | Append to `~/.bashrc` | Powerline PS1, colorized ls, vim→nvim alias |
-| [`nvim_init.lua`](../configs/vnc/nvim_init.lua) | `~/.config/nvim/init.lua` | Neovim: VSCode keybindings, Nord theme, plugins |
-| [`xstartup`](../configs/vnc/xstartup) | `~/.vnc/xstartup` | VNC session startup — launches i3 |
-| [`vncserver.service`](../configs/vnc/vncserver.service) | `/etc/systemd/system/vncserver@.service` | systemd unit managing TigerVNC |
-| [`rofi.config`](../configs/vnc/rofi.config) | `~/.config/rofi/config.rasi` | App launcher: Nord theme, icons, 2-column grid |
-| [`wallpaper.png`](../configs/vnc/wallpaper.png) | `~/.wallpaper.png` | Desktop wallpaper |
+| [`kitty.conf`](kitty.conf) | `~/.config/kitty/kitty.conf` | Terminal: Nord palette, JetBrains Mono 10pt, cursor block |
+| [`i3.config`](i3.config) | `~/.config/i3/config` | i3 wm: JetBrains Mono, launches kitty on start |
+| [`i3status.config`](i3status.config) | `~/.config/i3status/config` | Status bar: Nerd Font symbols, 12-hour clock |
+| [`shell_config`](shell_config) | Append to `~/.bashrc` | Powerline PS1, colorized ls, vim→nvim alias |
+| [`nvim_init.lua`](nvim_init.lua) | `~/.config/nvim/init.lua` | Neovim: VSCode keybindings, Nord theme, plugins |
+| [`xstartup`](xstartup) | `~/.vnc/xstartup` | VNC session startup — launches i3 |
+| [`vncserver.service`](vncserver.service) | `/etc/systemd/system/vncserver@.service` | systemd unit managing TigerVNC |
+| [`rofi.config`](rofi.config) | `~/.config/rofi/config.rasi` | App launcher: Nord theme, icons, 2-column grid |
+| [`wallpaper.png`](wallpaper.png) | `~/.wallpaper.png` | Desktop wallpaper |
 
 ## Installation (from scratch)
 
