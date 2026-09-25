@@ -1,0 +1,79 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: filezilla-config-pvc
+  namespace: ctnr
+spec:
+  storageClassName: longhorn
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: filezilla
+  namespace: ctnr
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: filezilla
+  template:
+    metadata:
+      labels:
+        app: filezilla
+    spec:
+      containers:
+        - name: filezilla
+          image: quay.io/linuxserver.io/filezilla:latest
+          ports:
+            - containerPort: 3000
+            - containerPort: 3001
+          env:
+            - name: PUID
+              value: "1000"
+            - name: PGID
+              value: "1000"
+            - name: TZ
+              value: "Asia/Kolkata"
+            - name: CUSTOM_USER
+              value: admin
+            - name: PASSWORD
+              value: ""
+          volumeMounts:
+            - name: filezilla-config
+              mountPath: /config
+            - name: dshm
+              mountPath: /dev/shm
+            - name: nfs-data
+              mountPath: /storage
+      volumes:
+        - name: filezilla-config
+          persistentVolumeClaim:
+            claimName: filezilla-config-pvc
+        - name: dshm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Gi
+        - name: nfs-data
+          persistentVolumeClaim:
+            claimName: nfs-data-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: filezilla
+  namespace: ctnr
+spec:
+  selector:
+    app: filezilla
+  type: NodePort
+  ports:
+    - name: https
+      port: 3001
+      targetPort: 3001
+      nodePort: 32487
+      protocol: TCP
