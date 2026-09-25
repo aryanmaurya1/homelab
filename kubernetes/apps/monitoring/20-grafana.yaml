@@ -152,6 +152,13 @@ spec:
               value: admin
             - name: GF_INSTALL_PLUGINS
               value: ""
+          resources:
+            limits:
+              cpu: "1"
+              memory: 4Gi
+            requests:
+              cpu: 100m
+              memory: 100Mi
           ports:
             - containerPort: 3000
               name: http

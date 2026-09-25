@@ -143,7 +143,8 @@ data:
     post_app "Firefox" "https://uno.lab.local:30285/" "fire" "uno.lab.local:30285"
     post_app "code-server" "http://dev.lab.local/?folder=/root" "code-braces-box" "dev.lab.local"
     post_app "File Browser" "http://uno.lab.local:31949/" "folder-cog" "uno.lab.local:31949"
-    # post_app "FileZilla" "http://uno.lab.local:8086/" "shark" "uno.lab.local:8086"
+    post_app "FileZilla" "https://uno.lab.local:32487/" "shark" "uno.lab.local:32487"
+    post_app "Vivaldi" "https://uno.lab.local:32443/" "palette" "uno.lab.local:32443"
     # post_app "Homepage" "http://home.lab.local/" "rocket-launch" "home.lab.local"
     # post_app "Flame" "http://flame.lab.local/" "view-dashboard" "flame.lab.local"
 
