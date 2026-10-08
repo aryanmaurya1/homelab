@@ -141,6 +141,7 @@ data:
     post_app "Jellyfin" "http://uno.lab.local:32033/" "movie-open-star" "uno.lab.local:32033"
     post_app "qBittorrent" "http://uno.lab.local:30568/" "ship-wheel" "uno.lab.local:30568"
     post_app "Firefox" "https://uno.lab.local:30285/" "fire" "uno.lab.local:30285"
+    post_app "Brave" "https://uno.lab.local:31616/" "shield-star" "uno.lab.local:31616"
     post_app "code-server" "http://dev.lab.local/?folder=/root" "code-braces-box" "dev.lab.local"
     post_app "File Browser" "http://uno.lab.local:31949/" "folder-cog" "uno.lab.local:31949"
     post_app "FileZilla" "https://uno.lab.local:32487/" "shark" "uno.lab.local:32487"
