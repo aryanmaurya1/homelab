@@ -1,0 +1,149 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: qbittorrent-config-pvc
+  namespace: arr
+spec:
+  storageClassName: longhorn
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+# NOTE: the wireguard Secret "qbittorrent-vpn" is intentionally NOT in this file —
+# it contains real private keys and is applied out-of-band:
+#   kubectl -n arr create secret generic qbittorrent-vpn \
+#     --from-file=wg0.conf=<real-conf> --dry-run=client -o yaml | kubectl apply -f -
+# A plain `kubectl apply -f` of this directory must never overwrite it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: qbittorrent
+  namespace: arr
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: qbittorrent
+  template:
+    metadata:
+      labels:
+        app: qbittorrent
+    spec:
+      # hotio aborts if net.ipv4.conf.all.src_valid_mark != 1 (and rp_filter=strict).
+      # Pod-level securityContext.sysctls would need kubelet --allowed-unsafe-sysctls,
+      # and /proc/sys is mounted ro in normal containers (remount blocked by seccomp),
+      # so a short-lived privileged init container sets it in the shared pod netns.
+      # Alternative: add kubelet-arg allowed-unsafe-sysctls=... on both k3s nodes and
+      # switch to pod securityContext.sysctls (removes the privileged init).
+      initContainers:
+        - name: sysctl
+          image: busybox:1.37
+          command:
+            - sh
+            - -c
+            - sysctl -w net.ipv4.conf.all.src_valid_mark=1
+          securityContext:
+            privileged: true
+      containers:
+        - name: qbittorrent
+          image: ghcr.io/hotio/qbittorrent:release-5.1.2
+          ports:
+            - containerPort: 8080
+              protocol: TCP
+            - containerPort: 6881
+              protocol: TCP
+            - containerPort: 6881
+              protocol: UDP
+          securityContext:
+            capabilities:
+              add:
+                - NET_ADMIN
+          env:
+            - name: PUID
+              value: "1000"
+            - name: PGID
+              value: "1000"
+            - name: UMASK
+              value: "002"
+            - name: TZ
+              value: Asia/Kolkata
+            - name: WEBUI_PORTS
+              value: 8080/tcp,8080/udp
+            - name: VPN_ENABLED
+              value: "true"
+            - name: VPN_CONF
+              value: wg0
+            - name: VPN_PROVIDER
+              value: generic
+            # 10.42.0.0/16 deliberately omitted: it is the pod's connected route and
+            # hotio's `ip route add` (under set -e) would fail with "File exists".
+            # 10.43.0.0/16 (service CIDR) has no route in the pod netns, so add it
+            # or ClusterIP-bound traffic would follow wg0's default route.
+            - name: VPN_LAN_NETWORK
+              value: 192.168.0.0/24,10.43.0.0/16
+            - name: VPN_LAN_LEAK_ENABLED
+              value: "false"
+            - name: VPN_EXPOSE_PORTS_ON_LAN
+              value: ""
+            - name: VPN_AUTO_PORT_FORWARD
+              value: ""
+            - name: VPN_PORT_REDIRECTS
+              value: ""
+            - name: VPN_FIREWALL_TYPE
+              value: auto
+            - name: VPN_HEALTHCHECK_ENABLED
+              value: "false"
+            - name: VPN_NAMESERVERS
+              value: wg
+            - name: PRIVOXY_ENABLED
+              value: "false"
+          volumeMounts:
+            - name: qbittorrent-config
+              mountPath: /config
+            - name: qbittorrent-vpn
+              mountPath: /config/wireguard
+              readOnly: true
+            - name: nfs-media
+              mountPath: /data
+            - name: nfs-media-duo
+              mountPath: /data-duo
+      volumes:
+        - name: qbittorrent-config
+          persistentVolumeClaim:
+            claimName: qbittorrent-config-pvc
+        - name: qbittorrent-vpn
+          secret:
+            secretName: qbittorrent-vpn
+        - name: nfs-media
+          persistentVolumeClaim:
+            claimName: nfs-media-pvc
+        - name: nfs-media-duo
+          persistentVolumeClaim:
+            claimName: nfs-media-duo-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: qbittorrent
+  namespace: arr
+spec:
+  selector:
+    app: qbittorrent
+  type: NodePort
+  ports:
+    - name: webui
+      port: 8080
+      targetPort: 8080
+      protocol: TCP
+    - name: torrent-tcp
+      port: 6881
+      targetPort: 6881
+      protocol: TCP
+      nodePort: 31681
+    - name: torrent-udp
+      port: 6881
+      targetPort: 6881
+      protocol: UDP
+      nodePort: 31681
