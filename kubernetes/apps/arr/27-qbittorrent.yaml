@@ -137,13 +137,3 @@ spec:
       port: 8080
       targetPort: 8080
       protocol: TCP
-    - name: torrent-tcp
-      port: 6881
-      targetPort: 6881
-      protocol: TCP
-      nodePort: 31681
-    - name: torrent-udp
-      port: 6881
-      targetPort: 6881
-      protocol: UDP
-      nodePort: 31681
