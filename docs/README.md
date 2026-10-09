@@ -30,3 +30,5 @@ Full guide with installation steps, keybindings, and management: [`configs/vnc/R
 | [`autossh_setup.md`](autossh_setup.md) | Persistent reverse SSH tunnel with systemd |
 | [`linux_kernel_compilation.md`](linux_kernel_compilation.md) | Custom kernel build steps |
 | [`new_k3s_node_&_cluster_setup.md`](new_k3s_node_%26_cluster_setup.md) | K3s HA cluster setup (Longhorn, KubeVirt, Multus) |
+| [`arr_stack_plan.md`](arr_stack_plan.md) | arr stack architecture + Kubernetes migration plan |
+| [`arr_stack_setup.md`](arr_stack_setup.md) | arr stack deploy & wiring runbook |
