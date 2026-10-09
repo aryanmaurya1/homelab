@@ -154,6 +154,8 @@ Index: [`docs/README.md`](docs/README.md).
 | [`autossh_setup.md`](docs/autossh_setup.md) | Persistent reverse SSH tunnel with systemd |
 | [`linux_kernel_compilation.md`](docs/linux_kernel_compilation.md) | Custom kernel build |
 | [`new_k3s_node_&_cluster_setup.md`](docs/new_k3s_node_%26_cluster_setup.md) | K3s HA cluster setup |
+| [`arr_stack_plan.md`](docs/arr_stack_plan.md) | arr stack architecture + migration plan |
+| [`arr_stack_setup.md`](docs/arr_stack_setup.md) | arr stack setup & wiring runbook |
 
 ### K3s Cluster Setup Includes
 
