@@ -155,14 +155,10 @@ kubectl -n arr exec deploy/radarr -- ls -l /data/movies
 
 ## 5. Troubleshooting
 
-**`Could not find a part of the path '/data/movies/<Title> (Year)'` in Radarr/Sonarr**
-- The import destination root folder didn't exist / wasn't configured when the import ran.
-  Verify root folders (§3.2) exist and are writable by uid 1000.
-- Also check the download actually landed under `/data/downloads-arr`, not `/data/others`
-  (empty category save path → wrong dir; see §3.1).
-- Force a re-check: `POST /api/v3/command {"name":"RefreshMonitoredDownloads"}`.
-
-**Torrents landing in the wrong folder** — see §3.1 (category save paths).
+**Torrents landing in the wrong folder** — verify root folders (§3.2) exist and are writable by
+uid 1000, and that downloads land under `/data/downloads-arr`, not `/data/others` (empty category
+save path → wrong dir; see §3.1). Force a re-check with
+`POST /api/v3/command {"name":"RefreshMonitoredDownloads"}`.
 
 **qBittorrent WebUI unreachable but tunnel up** — hotio drops non-tunnel INPUT; WebUI on 8080 is
 explicitly allowed, torrent ports are not (by design). Do not add a torrent NodePort.
