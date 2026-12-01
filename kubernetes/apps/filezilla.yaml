@@ -67,13 +67,36 @@ kind: Service
 metadata:
   name: filezilla
   namespace: ctnr
+  annotations:
+    traefik.ingress.kubernetes.io/service.serversscheme: https
+    traefik.ingress.kubernetes.io/service.serverstransport: ctnr-lsio-selfsigned@kubernetescrd
 spec:
   selector:
     app: filezilla
-  type: NodePort
+  type: ClusterIP
   ports:
     - name: https
       port: 3001
       targetPort: 3001
-      nodePort: 32487
       protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: filezilla
+  namespace: ctnr
+  labels:
+    app: filezilla
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: filezilla.lab.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: filezilla
+                port:
+                  number: 3001

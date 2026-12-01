@@ -64,7 +64,7 @@ metadata:
 spec:
   selector:
     app: qbittorrent
-  type: NodePort
+  type: ClusterIP
   ports:
     - name: webui
       port: 8080

@@ -58,14 +58,36 @@ kind: Service
 metadata:
   name: firefox
   namespace: ctnr
+  annotations:
+    traefik.ingress.kubernetes.io/service.serversscheme: https
+    traefik.ingress.kubernetes.io/service.serverstransport: ctnr-lsio-selfsigned@kubernetescrd
 spec:
   selector:
     app: firefox
-  type: NodePort
+  type: ClusterIP
   ports:
-    - name: http
-      port: 3000
-      targetPort: 3000
-    - name: http-alt
+    - name: https
       port: 3001
       targetPort: 3001
+      protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: firefox
+  namespace: ctnr
+  labels:
+    app: firefox
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: firefox.lab.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: firefox
+                port:
+                  number: 3001

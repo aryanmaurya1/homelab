@@ -31,7 +31,7 @@ data:
   seed.sh: |
     #!/bin/sh
     # =============================================================================
-    # flame-seed — one-time population of Flame (https://github.com/pawelmalak/flame)
+    # flame-seed — populate + reconcile Flame (https://github.com/pawelmalak/flame)
     # =============================================================================
     #
     # Purpose
@@ -46,9 +46,10 @@ data:
     #
     # API flow (Flame v2)
     #   1. POST /api/auth/           JSON { password, duration } → JWT in data.token
-    #   2. POST /api/apps           Header Authorization-Flame: Bearer <token>
-    #   3. POST /api/categories     bookmark groups (each name is a subheading under BOOKMARKS)
-    #   4. POST /api/bookmarks      JSON includes categoryId
+    #   2. GET  /api/apps            current apps (bookmarks arrive nested in
+    #      GET  /api/categories       /api/categories, so both are fetched once)
+    #   3. POST /api/apps, /api/categories, /api/bookmarks   → create missing rows
+    #   4. PUT  /api/apps/:id, /api/bookmarks/:id            → repair drifted rows
     #
     # Bookmark categories (3)
     #   Homelab — local stack + self-hosting community (from homepage bookmarks + k8s).
@@ -57,19 +58,26 @@ data:
     #   Flame prints BOOKMARKS once, then each category name as a subheading — avoid
     #   naming any category “Bookmarks” or it duplicates the section title.
     #
-    # Idempotency
-    #   If GET /api/apps already returns any app OR /api/categories any category,
-    #   the script exits 0 without changes. That avoids duplicates on manifest
-    #   re-applies when the PVC already holds data.
-    #
-    # Re-seed from scratch
-    #   Wipe Flame’s data (e.g. delete the PVC or empty /app/data), delete the Job
-    #   "flame-seed" so it can be recreated, then kubectl apply this manifest again.
+    # Reconcile (idempotent, safe to re-run)
+    #   Every run brings Flame in line with this script: entries missing from Flame
+    #   are created, entries matched by name are updated when url/icon/description/
+    #   categoryId differ, identical entries are left alone, and bookmarks that exist
+    #   only in Flame are never deleted. Re-running after a ConfigMap edit therefore
+    #   updates the dashboard in place — no need to wipe the database first.
     #
     # Updating entries
-    #   post_app ↔ homepage_config data.services.yaml (href non-empty). post_bm ↔ three
-    #   bookmark groups above; keep in sync with data.bookmarks.yaml where applicable.
-    #   After changing this ConfigMap, delete job/flame-seed and re-apply for a fresh DB.
+    #   ensure_app ↔ homepage_config data.services.yaml (href non-empty). ensure_bm ↔
+    #   three bookmark groups above; keep in sync with data.bookmarks.yaml where
+    #   applicable. After changing this ConfigMap:
+    #   kubectl delete job flame-seed -n ctnr && kubectl apply -f kubernetes/apps/flame.yaml
+    #
+    # URLs
+    #   The ctnr Services are ClusterIP behind traefik, so apps are addressed by their
+    #   ingress host http://<name>.lab.local/ — Firefox, Brave, Vivaldi and FileZilla
+    #   speak TLS inside the pod, so their Service carries the traefik
+    #   serversscheme/serverstransport annotations (self-signed cert) and traefik
+    #   reaches them over https. Jellyfin and qBittorrent are served by the ingress
+    #   in namespace arr, same host scheme.
     #
     # Icons
     #   Flame uses Material Design Icons with dash-case names (no "mdi-" prefix).
@@ -97,14 +105,6 @@ data:
       exit 1
     fi
 
-    # --- Skip if this instance was already seeded (non-destructive re-runs) ---
-    APPS="$(curl -s "$BASE/api/apps" | jq '.data | length')"
-    CATS="$(curl -s "$BASE/api/categories" | jq '.data | length')"
-    if [ "$APPS" != "0" ] || [ "$CATS" != "0" ]; then
-      echo "Flame already has apps or bookmark categories; skipping seed."
-      exit 0
-    fi
-
     # --- JWT: must match Secret "flame" key password (see env on Job container) ---
     AUTH_JSON="$(jq -n --arg p "$FLAME_PASSWORD" --arg d "24h" '{password:$p,duration:$d}')"
     TOKEN="$(curl -sf -X POST "$BASE/api/auth/" -H "Content-Type: application/json" -d "$AUTH_JSON" | jq -r '.data.token')"
@@ -114,79 +114,105 @@ data:
     fi
     AUTH="Authorization-Flame: Bearer $TOKEN"
 
-    # post_app <name> <url> <icon> <description>  →  POST /api/apps (JSON body)
-    post_app() {
-      body="$(jq -n --arg n "$1" --arg u "$2" --arg i "$3" --arg d "$4" '{name:$n,url:$u,icon:$i,description:$d}')"
-      curl -sf -X POST "$BASE/api/apps" -H "$AUTH" -H "Content-Type: application/json" -d "$body" >/dev/null
+    # --- Current state, fetched once per run (bookmarks live inside categories) ---
+    APPS="$(curl -s "$BASE/api/apps" -H "$AUTH")"
+    CATS="$(curl -s "$BASE/api/categories" -H "$AUTH")"
+
+    # ensure_app <name> <url> <icon> <description>  →  create or PUT /api/apps
+    ensure_app() {
+      want="$(jq -n --arg n "$1" --arg u "$2" --arg i "$3" --arg d "$4" '{name:$n,url:$u,icon:$i,description:$d}')"
+      row="$(echo "$APPS" | jq -c --arg n "$1" '.data[] | select(.name==$n)' | head -n1)"
+      have="$(echo "$row" | jq -c '{name,url,icon,description}')"
+      if [ -z "$row" ]; then
+        curl -sf -X POST "$BASE/api/apps" -H "$AUTH" -H "Content-Type: application/json" -d "$want" >/dev/null
+        echo "created app: $1"
+      elif [ "$have" != "$(echo "$want" | jq -c .)" ]; then
+        curl -sf -X PUT "$BASE/api/apps/$(echo "$row" | jq -r .id)" -H "$AUTH" -H "Content-Type: application/json" -d "$want" >/dev/null
+        echo "updated app: $1"
+      fi
     }
 
-    # post_bm <name> <url> [<icon>] <categoryId>  →  POST /api/bookmarks
-    post_bm() {
-      if [ -z "${4:-}" ]; then
-        echo "post_bm: fourth argument (category id) is required" >&2
-        exit 1
+    # ensure_cat <name>  →  prints the category id (creating the category if needed)
+    ensure_cat() {
+      id="$(echo "$CATS" | jq -r --arg n "$1" '[.data[] | select(.name==$n)][0].id // empty')"
+      if [ -z "$id" ]; then
+        id="$(curl -sf -X POST "$BASE/api/categories" -H "$AUTH" -H "Content-Type: application/json" -d "$(jq -n --arg n "$1" '{name:$n}')" | jq -r '.data.id')"
+        echo "created category: $1" >&2
       fi
-      body="$(jq -n --arg n "$1" --arg u "$2" --arg i "${3:-bookmark}" --argjson c "$4" '{name:$n,url:$u,icon:$i,categoryId:$c}')"
-      curl -sf -X POST "$BASE/api/bookmarks" -H "$AUTH" -H "Content-Type: application/json" -d "$body" >/dev/null
+      printf '%s' "$id"
+    }
+
+    # ensure_bm <name> <url> <icon> <categoryId>  →  create or PUT /api/bookmarks
+    ensure_bm() {
+      want="$(jq -n --arg n "$1" --arg u "$2" --arg i "$3" --argjson c "$4" '{name:$n,url:$u,icon:$i,categoryId:$c}')"
+      row="$(echo "$CATS" | jq -c --arg n "$1" '[.data[] | .bookmarks[]? | select(.name==$n)][0] // empty' | head -n1)"
+      have="$(echo "$row" | jq -c '{name,url,icon,categoryId}')"
+      if [ -z "$row" ]; then
+        curl -sf -X POST "$BASE/api/bookmarks" -H "$AUTH" -H "Content-Type: application/json" -d "$want" >/dev/null
+        echo "created bookmark: $1"
+      elif [ "$have" != "$(echo "$want" | jq -c .)" ]; then
+        curl -sf -X PUT "$BASE/api/bookmarks/$(echo "$row" | jq -r .id)" -H "$AUTH" -H "Content-Type: application/json" -d "$want" >/dev/null
+        echo "updated bookmark: $1"
+      fi
     }
 
     # --- Applications: align with homepage_config.yaml → data.services.yaml (href non-empty) ---
-    post_app "Headlamp" "http://uno.lab.local:30677/" "telescope" "uno.lab.local:30677"
-    post_app "Longhorn" "http://uno.lab.local:31044/" "cow" "uno.lab.local:31044"
-    post_app "KubeVirt Manager" "http://uno.lab.local:30465/" "virtual-reality" "uno.lab.local:30465"
-    post_app "Trilio" "http://duo.lab.local:30215/" "parachute" "duo.lab.local:30215"
-    post_app "Router" "http://dlinkrouter.local/admin/index.html#/home" "router-wireless-settings" "dlinkrouter.local"
-    post_app "Pi-hole" "http://dns.lab.local/admin/" "magnet-on" "dns.lab.local"
-    post_app "Immich" "http://immich.lab.local/" "camera-party-mode" "immich.lab.local"
-    post_app "Jellyfin" "http://uno.lab.local:32033/" "movie-open-star" "uno.lab.local:32033"
-    post_app "qBittorrent" "http://uno.lab.local:30568/" "ship-wheel" "uno.lab.local:30568"
-    post_app "Firefox" "https://uno.lab.local:30285/" "fire" "uno.lab.local:30285"
-    post_app "Brave" "https://uno.lab.local:31616/" "shield-star" "uno.lab.local:31616"
-    post_app "code-server" "http://dev.lab.local/?folder=/root" "code-braces-box" "dev.lab.local"
-    post_app "File Browser" "http://uno.lab.local:31949/" "folder-cog" "uno.lab.local:31949"
-    post_app "FileZilla" "https://uno.lab.local:32487/" "shark" "uno.lab.local:32487"
-    post_app "Vivaldi" "https://uno.lab.local:32443/" "palette" "uno.lab.local:32443"
-    # post_app "Homepage" "http://home.lab.local/" "rocket-launch" "home.lab.local"
-    # post_app "Flame" "http://flame.lab.local/" "view-dashboard" "flame.lab.local"
+    ensure_app "Headlamp" "http://uno.lab.local:30677/" "telescope" "uno.lab.local:30677"
+    ensure_app "Longhorn" "http://uno.lab.local:31044/" "cow" "uno.lab.local:31044"
+    ensure_app "KubeVirt Manager" "http://uno.lab.local:30465/" "virtual-reality" "uno.lab.local:30465"
+    ensure_app "Trilio" "http://duo.lab.local:30215/" "parachute" "duo.lab.local:30215"
+    ensure_app "Router" "http://dlinkrouter.local/admin/index.html#/home" "router-wireless-settings" "dlinkrouter.local"
+    ensure_app "Pi-hole" "http://dns.lab.local/admin/" "magnet-on" "dns.lab.local"
+    ensure_app "Immich" "http://immich.lab.local/" "camera-party-mode" "immich.lab.local"
+    ensure_app "Jellyfin" "http://jellyfin.lab.local/" "movie-open-star" "jellyfin.lab.local"
+    ensure_app "qBittorrent" "http://qbittorrent.lab.local/" "ship-wheel" "qbittorrent.lab.local"
+    ensure_app "Firefox" "http://firefox.lab.local/" "fire" "firefox.lab.local"
+    ensure_app "Brave" "http://brave.lab.local/" "shield-star" "brave.lab.local"
+    ensure_app "code-server" "http://dev.lab.local/?folder=/root" "code-braces-box" "dev.lab.local"
+    ensure_app "File Browser" "http://filebrowser.lab.local/" "folder-cog" "filebrowser.lab.local"
+    ensure_app "FileZilla" "http://filezilla.lab.local/" "shark" "filezilla.lab.local"
+    ensure_app "Vivaldi" "http://vivaldi.lab.local/" "palette" "vivaldi.lab.local"
+    # ensure_app "Homepage" "http://home.lab.local/" "rocket-launch" "home.lab.local"
+    # ensure_app "Flame" "http://flame.lab.local/" "view-dashboard" "flame.lab.local"
 
-    # --- Bookmark categories (order = column order in Flame) ---
-    CAT_HOMELAB="$(curl -sf -X POST "$BASE/api/categories" -H "$AUTH" -H "Content-Type: application/json" -d '{"name":"Homelab"}' | jq '.data.id')"
-    CAT_WEB="$(curl -sf -X POST "$BASE/api/categories" -H "$AUTH" -H "Content-Type: application/json" -d '{"name":"Web"}' | jq '.data.id')"
-    CAT_LEARN="$(curl -sf -X POST "$BASE/api/categories" -H "$AUTH" -H "Content-Type: application/json" -d '{"name":"Courses & games"}' | jq '.data.id')"
+    # --- Bookmark categories (order = column order in Flame; existing ids reused) ---
+    CAT_HOMELAB="$(ensure_cat "Homelab")"
+    CAT_WEB="$(ensure_cat "Web")"
+    CAT_LEARN="$(ensure_cat "Courses & games")"
 
     # Homelab — homepage bookmarks.yaml + k8s / virt docs
-    post_bm "Homepage" "http://home.lab.local/" "rocket-launch" "$CAT_HOMELAB"
-    post_bm "Headlamp" "http://uno.lab.local:30677/" "lighthouse-on" "$CAT_HOMELAB"
-    post_bm "Longhorn" "http://uno.lab.local:31044/" "cow" "$CAT_HOMELAB"
-    post_bm "Awesome Self-Hosted" "https://github.com/awesome-selfhosted/awesome-selfhosted" "treasure-chest" "$CAT_HOMELAB"
-    post_bm "selfh.st" "https://selfh.st/" "satellite-uplink" "$CAT_HOMELAB"
-    post_bm "LinuxServer.io" "https://www.linuxserver.io/" "penguin" "$CAT_HOMELAB"
-    post_bm "Homepage docs" "https://gethomepage.dev/" "book-cog" "$CAT_HOMELAB"
-    post_bm "r/selfhosted" "https://www.reddit.com/r/selfhosted/" "alien" "$CAT_HOMELAB"
-    post_bm "r/homelab" "https://www.reddit.com/r/homelab/" "garage-open-variant" "$CAT_HOMELAB"
-    post_bm "KubeVirt" "https://kubevirt.io/" "television-classic" "$CAT_HOMELAB"
-    post_bm "Kubernetes docs" "https://kubernetes.io/docs/" "hexagon-multiple" "$CAT_HOMELAB"
+    ensure_bm "Homepage" "http://home.lab.local/" "rocket-launch" "$CAT_HOMELAB"
+    ensure_bm "Headlamp" "http://uno.lab.local:30677/" "lighthouse-on" "$CAT_HOMELAB"
+    ensure_bm "Longhorn" "http://uno.lab.local:31044/" "cow" "$CAT_HOMELAB"
+    ensure_bm "Awesome Self-Hosted" "https://github.com/awesome-selfhosted/awesome-selfhosted" "treasure-chest" "$CAT_HOMELAB"
+    ensure_bm "selfh.st" "https://selfh.st/" "satellite-uplink" "$CAT_HOMELAB"
+    ensure_bm "LinuxServer.io" "https://www.linuxserver.io/" "penguin" "$CAT_HOMELAB"
+    ensure_bm "Homepage docs" "https://gethomepage.dev/" "book-cog" "$CAT_HOMELAB"
+    ensure_bm "r/selfhosted" "https://www.reddit.com/r/selfhosted/" "alien" "$CAT_HOMELAB"
+    ensure_bm "r/homelab" "https://www.reddit.com/r/homelab/" "garage-open-variant" "$CAT_HOMELAB"
+    ensure_bm "KubeVirt" "https://kubevirt.io/" "television-classic" "$CAT_HOMELAB"
+    ensure_bm "Kubernetes docs" "https://kubernetes.io/docs/" "hexagon-multiple" "$CAT_HOMELAB"
 
     # Web — search + common dev / video
-    post_bm "DuckDuckGo" "https://duck.com/" "duck" "$CAT_WEB"
-    post_bm "Brave Search" "https://search.brave.com/" "shield-crown" "$CAT_WEB"
-    post_bm "GitHub" "https://github.com/" "github" "$CAT_WEB"
-    post_bm "YouTube" "https://www.youtube.com/" "youtube" "$CAT_WEB"
+    ensure_bm "DuckDuckGo" "https://duck.com/" "duck" "$CAT_WEB"
+    ensure_bm "Brave Search" "https://search.brave.com/" "shield-crown" "$CAT_WEB"
+    ensure_bm "GitHub" "https://github.com/" "github" "$CAT_WEB"
+    ensure_bm "YouTube" "https://www.youtube.com/" "youtube" "$CAT_WEB"
 
     # Courses & games — learning platforms + storefronts
-    post_bm "edX" "https://www.edx.org/" "school" "$CAT_LEARN"
-    post_bm "Coursera" "https://www.coursera.org/" "book-education" "$CAT_LEARN"
-    post_bm "Udemy" "https://www.udemy.com/" "play-circle" "$CAT_LEARN"
-    post_bm "Khan Academy" "https://www.khanacademy.org/" "lightbulb-on" "$CAT_LEARN"
-    post_bm "MIT OpenCourseWare" "https://ocw.mit.edu/" "university" "$CAT_LEARN"
-    post_bm "Steam" "https://store.steampowered.com/" "steam" "$CAT_LEARN"
-    post_bm "Epic Games Store" "https://store.epicgames.com/" "gamepad-variant" "$CAT_LEARN"
-    post_bm "GOG" "https://www.gog.com/" "disc" "$CAT_LEARN"
-    post_bm "Humble" "https://www.humblebundle.com/" "gift-outline" "$CAT_LEARN"
-    post_bm "itch.io" "https://itch.io/" "controller" "$CAT_LEARN"
+    ensure_bm "edX" "https://www.edx.org/" "school" "$CAT_LEARN"
+    ensure_bm "Coursera" "https://www.coursera.org/" "book-education" "$CAT_LEARN"
+    ensure_bm "Udemy" "https://www.udemy.com/" "play-circle" "$CAT_LEARN"
+    ensure_bm "Khan Academy" "https://www.khanacademy.org/" "lightbulb-on" "$CAT_LEARN"
+    ensure_bm "MIT OpenCourseWare" "https://ocw.mit.edu/" "university" "$CAT_LEARN"
+    ensure_bm "Steam" "https://store.steampowered.com/" "steam" "$CAT_LEARN"
+    ensure_bm "Epic Games Store" "https://store.epicgames.com/" "gamepad-variant" "$CAT_LEARN"
+    ensure_bm "GOG" "https://www.gog.com/" "disc" "$CAT_LEARN"
+    ensure_bm "Humble" "https://www.humblebundle.com/" "gift-outline" "$CAT_LEARN"
+    ensure_bm "itch.io" "https://itch.io/" "controller" "$CAT_LEARN"
 
     # --- Success: bookmark rows live in Flame’s DB on the Longhorn PVC ---
-    echo "Seed completed."
+    echo "Reconcile completed."
 ---
 apiVersion: batch/v1
 kind: Job
@@ -300,6 +326,7 @@ metadata:
   labels:
     app: flame
 spec:
+  ingressClassName: traefik
   rules:
     - host: flame.lab.local
       http:

@@ -65,7 +65,7 @@ metadata:
 spec:
   selector:
     app: jellyfin
-  type: NodePort
+  type: ClusterIP
   ports:
     - name: http
       port: 8096

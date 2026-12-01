@@ -1,0 +1,14 @@
+# Shared traefik resources for the ctnr namespace.
+
+# Used by the four LinuxServer browser apps that terminate TLS inside the pod
+# (brave, filezilla, firefox, vivaldi): their Service carries
+#   traefik.ingress.kubernetes.io/service.serversscheme: https
+#   traefik.ingress.kubernetes.io/service.serverstransport: ctnr-lsio-selfsigned@kubernetescrd
+# and the LSIO certs are self-signed, so verification is skipped here.
+apiVersion: traefik.io/v1alpha1
+kind: ServersTransport
+metadata:
+  name: lsio-selfsigned
+  namespace: ctnr
+spec:
+  insecureSkipVerify: true

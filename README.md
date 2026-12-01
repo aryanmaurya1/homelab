@@ -64,16 +64,19 @@ Deployments, services, and related resources.
 
 | Manifest | Purpose |
 |----------|---------|
-| [`firefox.yaml`](kubernetes/apps/firefox.yaml) | LinuxServer Firefox; Longhorn `/config`; NodePort **3000** / **3001** |
-| [`jellyfin.yaml`](kubernetes/apps/jellyfin.yaml) | LinuxServer Jellyfin; Longhorn `/config`, NFS PVC `/data`; NodePort **8096** |
-| [`qbittorrent.yaml`](kubernetes/apps/qbittorrent.yaml) | LinuxServer qBittorrent; Longhorn `/config`, NFS PVC `/downloads`; **8080** Web UI + **6881** TCP/UDP (NodePort) |
-| [`filebrowser.yaml`](kubernetes/apps/filebrowser.yaml) | [`filebrowser/filebrowser:s6`](https://hub.docker.com/r/filebrowser/filebrowser); Longhorn `/config` + `/database`, NFS PVC `/srv`; NodePort **80** |
+| [`firefox.yaml`](kubernetes/apps/firefox.yaml) | LinuxServer Firefox; Longhorn `/config`; ClusterIP **3001** (TLS backend); ingress `firefox.lab.local` |
+| [`jellyfin.yaml`](kubernetes/apps/jellyfin.yaml) | LinuxServer Jellyfin; Longhorn `/config`, NFS PVC `/data`; ClusterIP **8096**, no ingress (`jellyfin.lab.local` is served by [`arr/`](kubernetes/apps/arr/)) |
+| [`qbittorrent.yaml`](kubernetes/apps/qbittorrent.yaml) | LinuxServer qBittorrent; Longhorn `/config`, NFS PVC `/downloads`; **8080** Web UI + **6881** TCP/UDP ClusterIP, no ingress (`qbittorrent.lab.local` is served by [`arr/`](kubernetes/apps/arr/)) |
+| [`filebrowser.yaml`](kubernetes/apps/filebrowser.yaml) | [`filebrowser/filebrowser:s6`](https://hub.docker.com/r/filebrowser/filebrowser); Longhorn `/config` + `/database`, NFS PVC `/srv`; ClusterIP **80**; ingress `filebrowser.lab.local` |
+| [`filezilla.yaml`](kubernetes/apps/filezilla.yaml) | LinuxServer FileZilla; Longhorn `/config`, NFS PVC `/storage`; ClusterIP **3001** (TLS backend); ingress `filezilla.lab.local` |
+| [`vivaldi.yaml`](kubernetes/apps/vivaldi.yaml) | LinuxServer Vivaldi; Longhorn `/config`, NFS PVC `/downloads`; pinned to `duo`; ClusterIP **3001** (TLS backend); ingress `vivaldi.lab.local` |
+| [`traefik.yaml`](kubernetes/apps/traefik.yaml) | Shared traefik `ServersTransport` (`insecureSkipVerify`) for the self-signed TLS browser apps above |
 | [`homepage.yaml`](kubernetes/apps/homepage.yaml) | [Homepage](https://gethomepage.dev/) in `kube-system`; ClusterIP **3000**; apply [`configs/homepage_config.yaml`](configs/homepage_config.yaml) first |
-| [`flame.yaml`](kubernetes/apps/flame.yaml) | [Flame](https://github.com/pawelmalak/flame) dashboard in `ctnr`; seed job mirrors links from `configs/homepage_config.yaml` |
+| [`flame.yaml`](kubernetes/apps/flame.yaml) | [Flame](https://github.com/pawelmalak/flame) dashboard in `ctnr`; seed job mirrors links from `configs/homepage_config.yaml`; ingress `flame.lab.local` |
 | [`kafka.yaml`](kubernetes/apps/kafka.yaml) | Strimzi Kafka (`kafka` namespace); plain **9092** (NodePort), TLS **9093** (internal) |
 | [`ollama.yaml`](kubernetes/apps/ollama.yaml) | [Ollama](https://ollama.com/) (`ollama` namespace); Longhorn PVC for model data; ClusterIP **11434**; pinned to node **duo** |
 | [`garage_s3.yaml`](kubernetes/apps/garage_s3.yaml) | [Garage](https://garagehq.deuxfleurs.fr/) S3-compatible storage (`garage` namespace) |
-| [`brave.yaml`](kubernetes/apps/brave.yaml) | LinuxServer Brave (`brave` namespace); NodePort **3000** / **3001** |
+| [`brave.yaml`](kubernetes/apps/brave.yaml) | LinuxServer Brave in `ctnr`; ClusterIP **3001** (TLS backend); ingress `brave.lab.local` |
 | [`websurfx.yaml`](kubernetes/apps/websurfx.yaml) | WebSurfx metasearch (`websurfx` namespace); NodePort **8080** |
 
 ### [KubeVirt](kubernetes/kubevirt/)

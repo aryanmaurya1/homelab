@@ -1,13 +1,8 @@
 apiVersion: v1
-kind: Namespace
-metadata:
-  name: brave
----
-apiVersion: v1
 kind: ConfigMap
 metadata:
   name: brave-config
-  namespace: brave
+  namespace: ctnr
 data:
   PUID: "1000"
   PGID: "1000"
@@ -19,24 +14,25 @@ apiVersion: v1
 kind: Service
 metadata:
   name: brave
-  namespace: brave
+  namespace: ctnr
+  annotations:
+    traefik.ingress.kubernetes.io/service.serversscheme: https
+    traefik.ingress.kubernetes.io/service.serverstransport: ctnr-lsio-selfsigned@kubernetescrd
 spec:
-  type: NodePort
+  type: ClusterIP
   selector:
     app: brave
   ports:
-    - port: 3000
-      targetPort: 3000
-      name: brave-http
-    - port: 3001
+    - name: https
+      port: 3001
       targetPort: 3001
-      name: brave-https
+      protocol: TCP
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: brave
-  namespace: brave
+  namespace: ctnr
 spec:
   replicas: 1
   selector:
@@ -68,7 +64,7 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: brave-config
-  namespace: brave
+  namespace: ctnr
 spec:
   accessModes:
     - ReadWriteOnce
@@ -76,3 +72,24 @@ spec:
     requests:
       storage: 5Gi
   storageClassName: longhorn
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: brave
+  namespace: ctnr
+  labels:
+    app: brave
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: brave.lab.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: brave
+                port:
+                  number: 3001

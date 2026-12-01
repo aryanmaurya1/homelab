@@ -61,9 +61,30 @@ metadata:
 spec:
   selector:
     app: filebrowser
-  type: NodePort
+  type: ClusterIP
   ports:
     - name: http
       port: 80
       targetPort: 80
       protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: filebrowser
+  namespace: ctnr
+  labels:
+    app: filebrowser
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: filebrowser.lab.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: filebrowser
+                port:
+                  number: 80

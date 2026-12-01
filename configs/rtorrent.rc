@@ -1,0 +1,34 @@
+# rtorrent 0.9.8 configuration
+
+# ---- Paths ----
+directory.default.set = /home/admin/rtorrent/downloads
+session.path.set = /home/admin/rtorrent/session
+
+# ---- Network ----
+network.port_range.set = 6881-6999
+network.port_random.set = no
+network.scgi.open_port = "127.0.0.1:5000"
+
+# ---- Encryption ----
+protocol.encryption.set = allow_incoming,try_outgoing,enable_retry
+
+# ---- DHT / trackers / PEX ----
+dht.mode.set = auto
+trackers.use_udp.set = yes
+protocol.pex.set = yes
+
+# ---- Rates (KiB/s, 0 = unlimited) ----
+throttle.global_down.max_rate.set_kb = 0
+throttle.global_up.max_rate.set_kb = 0
+
+# ---- Peers / uploads ----
+throttle.min_peers.normal.set = 40
+throttle.max_peers.normal.set = 100
+throttle.min_peers.seed.set = 10
+throttle.max_peers.seed.set = 50
+throttle.max_uploads.set = 15
+
+# ---- Torrent behaviour ----
+pieces.hash.on_completion.set = yes
+schedule2 = untied_directory,5,10,stop_untied=
+schedule2 = watch_directory,5,5,load.start=/home/admin/rtorrent/watch/*.torrent
