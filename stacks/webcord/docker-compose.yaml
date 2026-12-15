@@ -17,7 +17,7 @@ services:
       - TZ=Asia/Kolkata
       - KEEP_APP_RUNNING=1
       - CUSTOM_USER=admin
-      - PASSWORD=admin
+      - PASSWORD=${PASSWORD:-CHANGE_ME}
       - TITLE=webcord
       - NO_DECOR=true
     volumes:

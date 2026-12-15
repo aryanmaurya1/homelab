@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: storj
+spec:
+  accessModes:
+  - ReadWriteMany
+  resources:
+    requests:
+      storage: 240Gi
+  storageClassName: longhorn
+  volumeMode: Filesystem

@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sonarr
+  labels:
+    app: sonarr
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: sonarr
+  template:
+    metadata:
+      labels:
+        app: sonarr
+    spec:
+      containers:
+      - name: sonarr
+        image: lscr.io/linuxserver/sonarr:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8989
+          protocol: TCP
+        envFrom:
+        - configMapRef:
+            name: arr-common-env
+        volumeMounts:
+        - mountPath: /config
+          name: sonarr-config
+        - mountPath: /data
+          name: nfs-media
+        - mountPath: /storj
+          name: storj
+        resources: {}
+      volumes:
+      - name: sonarr-config
+        persistentVolumeClaim:
+          claimName: sonarr-config-pvc
+      - name: nfs-media
+        persistentVolumeClaim:
+          claimName: nfs-media-pvc
+      - name: storj
+        persistentVolumeClaim:
+          claimName: storj
+      dnsPolicy: ClusterFirst
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext: {}
+      terminationGracePeriodSeconds: 30

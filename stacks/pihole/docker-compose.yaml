@@ -15,7 +15,7 @@ services:
       - 8080:80/tcp
     environment:
       TZ: 'Asia/Kolkata'
-      WEBPASSWORD: 'admin'
+      WEBPASSWORD: '${WEBPASSWORD:-CHANGE_ME}'
     volumes:
       - /mnt/pihole/config:/etc/pihole
       - /mnt/pihole/dnsmasq.d:/etc/dnsmasq.d

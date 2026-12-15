@@ -1,0 +1,103 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: qbittorrent
+  labels:
+    app: qbittorrent
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: qbittorrent
+  template:
+    metadata:
+      labels:
+        app: qbittorrent
+    spec:
+      initContainers:
+      - name: sysctl
+        image: busybox:1.37
+        imagePullPolicy: IfNotPresent
+        command: ["sh", "-c", "sysctl -w net.ipv4.conf.all.src_valid_mark=1"]
+        securityContext:
+          privileged: true
+        resources: {}
+      containers:
+      - name: qbittorrent
+        image: ghcr.io/hotio/qbittorrent:release-5.1.2
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8080
+          protocol: TCP
+        - containerPort: 6881
+          protocol: TCP
+        - containerPort: 6881
+          protocol: UDP
+        envFrom:
+        - configMapRef:
+            name: arr-common-env
+        env:
+        - name: UMASK
+          value: "002"
+        - name: WEBUI_PORTS
+          value: "8080/tcp,8080/udp"
+        - name: VPN_ENABLED
+          value: "true"
+        - name: VPN_CONF
+          value: "wg0"
+        - name: VPN_PROVIDER
+          value: "generic"
+        - name: VPN_LAN_NETWORK
+          value: "192.168.0.0/24,10.43.0.0/16"
+        - name: VPN_LAN_LEAK_ENABLED
+          value: "false"
+        - name: VPN_EXPOSE_PORTS_ON_LAN
+          value: ""
+        - name: VPN_AUTO_PORT_FORWARD
+          value: ""
+        - name: VPN_PORT_REDIRECTS
+          value: ""
+        - name: VPN_FIREWALL_TYPE
+          value: "auto"
+        - name: VPN_HEALTHCHECK_ENABLED
+          value: "false"
+        - name: VPN_NAMESERVERS
+          value: "wg"
+        - name: PRIVOXY_ENABLED
+          value: "false"
+        volumeMounts:
+        - mountPath: /config
+          name: qbittorrent-config
+        - mountPath: /config/wireguard
+          name: qbittorrent-vpn
+          readOnly: true
+        - mountPath: /data
+          name: nfs-media
+        - mountPath: /storj
+          name: storj
+        resources: {}
+        securityContext:
+          capabilities:
+            add:
+            - NET_ADMIN
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+      volumes:
+      - name: qbittorrent-config
+        persistentVolumeClaim:
+          claimName: qbittorrent-config-pvc
+      - name: qbittorrent-vpn
+        secret:
+          defaultMode: 420
+          secretName: qbittorrent-vpn
+      - name: nfs-media
+        persistentVolumeClaim:
+          claimName: nfs-media-pvc
+      - name: storj
+        persistentVolumeClaim:
+          claimName: storj
+      dnsPolicy: ClusterFirst
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext: {}
+      terminationGracePeriodSeconds: 30

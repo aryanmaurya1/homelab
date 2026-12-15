@@ -83,12 +83,21 @@ Deployments, services, and related resources.
 
 VM definitions, data volumes, and cluster automation (for example periodic VMI ping health). Reference material alongside the heavier workloads in `apps/`.
 
-### Cluster components (typical)
+### Cluster components
 
-- **Storage**: Longhorn, NFS CSI
-- **Networking**: Multus
-- **Virtualization**: KubeVirt
-- **Data import**: CDI
+- **Control plane**: 2-node K3s cluster (`uno`, `duo`) on Debian 13 (trixie), Kubernetes `v1.34.x`
+- **Storage**: Longhorn (`longhorn-system`), static NFS PVs, `local-path-provisioner`, `snapshot-controller`
+- **Networking & Ingress**: Traefik, Multus CNI (with DHCP)
+- **Virtualization**: KubeVirt, CDI (`cdi`), `kubevirt-manager`
+- **Management & Backup**: Headlamp, Metrics Server, TrilioVault (`trilio-system`)
+
+### Live cluster namespaces
+
+- **`arr`**: Media & download stack (`bazarr`, `filebrowser`, `flaresolverr`, `jellyfin`, `profilarr`, `prowlarr`, `qbittorrent`, `qui`, `radarr`, `sonarr`)
+- **`ctnr`**: Browser & dashboard containers (`firefox`, `flame`, `vivaldi`)
+- **`immich`**: Photo management (`immich-server`, `pgvecto`, `redis`)
+- **`cohort`**: AI/LLM workloads (`ollama`, plus storage/ingresses for `open-webui`, `langfuse`, `qdrant`)
+- **`virt`**: KubeVirt VMs (`dev.lab.local`, `dns.lab.local`)
 
 ---
 
@@ -175,23 +184,26 @@ Index: [`docs/README.md`](docs/README.md).
 ## Infrastructure overview
 
 ```
-┌─────────────────────────────────────────────────────────┐
-│                    Network (192.168.0.x)                │
-├─────────────────────────────────────────────────────────┤
-│  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐      │
-│  │  Master-01  │  │  Master-02  │  │   Pihole    │      │
-│  │   (uno)     │  │   (duo)     │  │   (DNS)     │      │
-│  │ .137        │  │ .184        │  │             │      │
-│  └─────────────┘  └─────────────┘  └─────────────┘      │
-│         │               │                               │
-│         └───────┬───────┘                               │
-│                 ▼                                       │
-│  ┌─────────────────────────────────────────────────┐    │
-│  │                 K3s HA Cluster                  │    │
-│  │  ┌─────────┐ ┌─────────┐ ┌─────────────────┐    │    │
-│  │  │Longhorn │ │KubeVirt │ │ Homepage        │    │    │
-│  │  │Storage  │ │   VMs   │ │ Dashboard       │    │    │
-│  │  └─────────┘ └─────────┘ └─────────────────┘    │    │
-│  └─────────────────────────────────────────────────┘    │
-└─────────────────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────┐
+│                         Local Network                          │
+├────────────────────────────────────────────────────────────────┤
+│  ┌──────────────────┐  ┌──────────────────┐  ┌──────────────┐  │
+│  │  Control Plane   │  │  Control Plane   │  │  DNS VM      │  │
+│  │      (uno)       │  │      (duo)       │  │ (KubeVirt)   │  │
+│  └──────────────────┘  └──────────────────┘  └──────────────┘  │
+│           │                     │                              │
+│           └──────────┬──────────┘                              │
+│                      ▼                                         │
+│  ┌──────────────────────────────────────────────────────────┐  │
+│  │                    K3s Cluster (v1.34)                   │  │
+│  │  ┌──────────┐ ┌──────────────┐ ┌──────────────────────┐  │  │
+│  │  │ Longhorn │ │ KubeVirt+CDI │ │ Traefik + Multus CNI │  │  │
+│  │  │ Storage  │ │     VMs      │ │      Networking      │  │  │
+│  │  └──────────┘ └──────────────┘ └──────────────────────┘  │  │
+│  │  ┌──────────────────┐ ┌───────────────────────────────┐  │  │
+│  │  │   TrilioVault    │ │ Workloads: arr, ctnr, immich, │  │  │
+│  │  │     Backups      │ │        cohort, virt           │  │  │
+│  │  └──────────────────┘ └───────────────────────────────┘  │  │
+│  └──────────────────────────────────────────────────────────┘  │
+└────────────────────────────────────────────────────────────────┘
 ```

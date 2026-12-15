@@ -1,0 +1,34 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+commonAnnotations:
+  environment: production
+
+images:
+  - name: lscr.io/linuxserver/radarr
+    newTag: "latest"
+  - name: lscr.io/linuxserver/sonarr
+    newTag: "latest"
+  - name: lscr.io/linuxserver/prowlarr
+    newTag: "latest"
+  - name: ghcr.io/hotio/qbittorrent
+    newTag: "release-5.1.2"
+  - name: lscr.io/linuxserver/jellyfin
+    newTag: "latest"
+  - name: ghcr.io/dictionarry-hub/profilarr
+    newTag: "latest"
+  - name: lscr.io/linuxserver/bazarr
+    newTag: "latest"
+  - name: ghcr.io/flaresolverr/flaresolverr
+    newTag: "latest"
+  - name: ghcr.io/autobrr/qui
+    newTag: "latest"
+  - name: lscr.io/linuxserver/filebrowser
+    newTag: "latest"
+
+patchesStrategicMerge:
+  - replicas.yaml
+  - resources.yaml

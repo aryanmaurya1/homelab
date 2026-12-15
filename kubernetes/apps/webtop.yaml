@@ -24,7 +24,7 @@ metadata:
 type: Opaque
 stringData:
   custom-user: admin
-  password: admin
+  password: "CHANGE_ME"
 ---
 apiVersion: apps/v1
 kind: Deployment

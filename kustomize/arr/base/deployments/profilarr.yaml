@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: profilarr
+  labels:
+    app: profilarr
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: profilarr
+  template:
+    metadata:
+      labels:
+        app: profilarr
+    spec:
+      containers:
+      - name: profilarr
+        image: ghcr.io/dictionarry-hub/profilarr:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 6868
+          protocol: TCP
+        envFrom:
+        - configMapRef:
+            name: arr-common-env
+        env:
+        - name: UMASK
+          value: "022"
+        volumeMounts:
+        - mountPath: /config
+          name: profilarr-config
+        resources: {}
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+      volumes:
+      - name: profilarr-config
+        persistentVolumeClaim:
+          claimName: profilarr-config-pvc
+      dnsPolicy: ClusterFirst
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext: {}
+      terminationGracePeriodSeconds: 30

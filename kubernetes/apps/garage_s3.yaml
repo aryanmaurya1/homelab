@@ -95,8 +95,7 @@ data:
 
     rpc_public_addr = "0.0.0.0:3901"
 
-    rpc_secret =
-    "1fe4bdb195b2277e99e7833940698c0403cb6fe4aa372bc9d674aa1687ea8945"
+    rpc_secret = "CHANGE_ME"
 
 
     [s3_api]

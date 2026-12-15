@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bazarr
+  labels:
+    app: bazarr
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bazarr
+  template:
+    metadata:
+      labels:
+        app: bazarr
+    spec:
+      containers:
+      - name: bazarr
+        image: lscr.io/linuxserver/bazarr:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 6767
+          protocol: TCP
+        envFrom:
+        - configMapRef:
+            name: arr-common-env
+        volumeMounts:
+        - mountPath: /config
+          name: bazarr-config
+        - mountPath: /data
+          name: nfs-media
+        - mountPath: /storj
+          name: storj
+        resources: {}
+      volumes:
+      - name: bazarr-config
+        persistentVolumeClaim:
+          claimName: bazarr-config-pvc
+      - name: nfs-media
+        persistentVolumeClaim:
+          claimName: nfs-media-pvc
+      - name: storj
+        persistentVolumeClaim:
+          claimName: storj
+      dnsPolicy: ClusterFirst
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext: {}
+      terminationGracePeriodSeconds: 30

@@ -8,7 +8,7 @@ data:
   PGID: "1000"
   TZ: "Asia/Kolkata"
   CUSTOM_USER: "admin"
-  PASSWORD: "admin"
+  PASSWORD: "CHANGE_ME"
 ---
 apiVersion: v1
 kind: Service

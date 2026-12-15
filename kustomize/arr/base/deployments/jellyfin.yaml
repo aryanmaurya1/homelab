@@ -1,0 +1,57 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jellyfin
+  labels:
+    app: jellyfin
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: jellyfin
+  template:
+    metadata:
+      labels:
+        app: jellyfin
+    spec:
+      containers:
+      - name: jellyfin
+        image: lscr.io/linuxserver/jellyfin:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8096
+          protocol: TCP
+        envFrom:
+        - configMapRef:
+            name: arr-common-env
+        volumeMounts:
+        - mountPath: /config
+          name: jellyfin-config
+        - mountPath: /storj
+          name: storj
+        - mountPath: /data
+          name: nfs-media
+        - mountPath: /config/cache/transcodes
+          name: in-memory-cache
+        resources: {}
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+      volumes:
+      - name: jellyfin-config
+        persistentVolumeClaim:
+          claimName: jellyfin-config-pvc
+      - name: nfs-media
+        persistentVolumeClaim:
+          claimName: nfs-media-pvc
+      - name: storj
+        persistentVolumeClaim:
+          claimName: storj
+      - name: in-memory-cache
+        emptyDir:
+          medium: Memory
+          sizeLimit: 2Gi
+      dnsPolicy: ClusterFirst
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext: {}
+      terminationGracePeriodSeconds: 30

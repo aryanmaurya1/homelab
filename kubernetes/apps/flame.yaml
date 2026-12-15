@@ -5,7 +5,7 @@ metadata:
   namespace: ctnr
 type: Opaque
 stringData:
-  password: admin
+  password: "CHANGE_ME"
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim

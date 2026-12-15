@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: arr-shared-volumes
+data:
+  nfs-media-pvc: "nfs-media-pvc"
+  storj-pvc: "storj"

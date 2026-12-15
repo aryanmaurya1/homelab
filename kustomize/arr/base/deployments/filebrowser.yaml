@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: filebrowser
+  labels:
+    app: filebrowser
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: filebrowser
+  template:
+    metadata:
+      labels:
+        app: filebrowser
+    spec:
+      containers:
+      - name: filebrowser
+        image: lscr.io/linuxserver/filebrowser:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 80
+          protocol: TCP
+        envFrom:
+        - configMapRef:
+            name: arr-common-env
+        volumeMounts:
+        - mountPath: /config
+          name: filebrowser-config
+        - mountPath: /srv
+          name: nfs-media
+        resources: {}
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+      volumes:
+      - name: filebrowser-config
+        persistentVolumeClaim:
+          claimName: filebrowser-config-pvc
+      - name: nfs-media
+        persistentVolumeClaim:
+          claimName: nfs-media-pvc
+      dnsPolicy: ClusterFirst
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext: {}
+      terminationGracePeriodSeconds: 30

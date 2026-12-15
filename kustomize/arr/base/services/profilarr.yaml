@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: profilarr
+  labels:
+    app: profilarr
+spec:
+  type: ClusterIP
+  selector:
+    app: profilarr
+  ports:
+  - name: http
+    port: 6868
+    protocol: TCP
+    targetPort: 6868
